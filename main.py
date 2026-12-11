@@ -11,6 +11,7 @@ from kaynaklar.sbb_scraper import sbb_ilanlari_ve_detaylari_getir
 from kaynaklar.kariyer_kapisi_scraper import kariyer_kapisi_ilanlari_getir
 from kaynaklar.resmi_gazete_scraper import resmi_gazete_ilanlari_getir
 from kaynaklar.ilan_gov_scraper import ilan_gov_kamu_ilanlari_getir
+from kaynaklar.web_sosyal_scraper import google_news_ilanlari_getir, telegram_kanallari_tara
 from analiz_motoru import ilani_analiz_et
 
 load_dotenv()
@@ -58,7 +59,7 @@ def tum_incelenmis_anahtarlari_getir() -> set:
 
 def ayni_kurum_yakin_zamanda_bildirildi_mi(kurum: str) -> bool:
     temiz_kurum = kurum.split("-")[0].strip().upper()[:25]
-    if len(temiz_kurum) < 6:
+    if len(temiz_kurum) < 6 or "DUYURU" in temiz_kurum or temiz_kurum.startswith("@"):
         return False
     conn = sqlite3.connect(DB_YOLU)
     cursor = conn.cursor()
@@ -265,7 +266,6 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
     kurum = html.escape(ilan.get("kurum", "Kamu Kurumu").upper())
     baslik = html.escape(ilan.get("baslik", ""))
     kaynak = html.escape(ilan.get("kaynak", ""))
-    link = ilan.get("link", "https://kamuilan.sbb.gov.tr/")
 
     skor = int(analiz.get("uygunluk_skoru", 0))
     sehirler = html.escape(str(analiz.get("sehirler", "-")))
@@ -318,7 +318,6 @@ def telegram_bildirimi_gonder(ilan: dict, analiz: dict) -> tuple[int | None, str
     klavye = varsayilan_klavye(ilan.get("link"))
 
     try:
-        # 1. Önce tam boyutlu modern HTML kartını gönder (1024 karakter kesintisi olmadan)
         url_msg = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
         payload = {
             "chat_id": TELEGRAM_CHAT_ID,
@@ -335,7 +334,6 @@ def telegram_bildirimi_gonder(ilan: dict, analiz: dict) -> tuple[int | None, str
         else:
             print(f"   ⚠️ Telegram kart hatası: {r.text}")
 
-        # 2. Resmi PDF/DOCX şartname varsa altına ek dosya olarak iliştir
         dosya_baytlari = ilan.get("dosya_baytlari")
         dosya_adi = ilan.get("dosya_adi")
         if dosya_baytlari and dosya_adi:
@@ -375,7 +373,10 @@ def calistir():
     kk_ilanlari = kariyer_kapisi_ilanlari_getir(sayfa_limiti=30, incelenmis_anahtarlar=incelenmisler)
     ig_ilanlari = ilan_gov_kamu_ilanlari_getir(sayfa_limiti=30, incelenmis_anahtarlar=incelenmisler)
     rg_ilanlari = resmi_gazete_ilanlari_getir(sayfa_limiti=20, incelenmis_anahtarlar=incelenmisler)
-    ilanlar = sbb_ilanlari + kk_ilanlari + ig_ilanlari + rg_ilanlari
+    web_ilanlari = google_news_ilanlari_getir(incelenmis_anahtarlar=incelenmisler)
+    tg_ilanlari = telegram_kanallari_tara(incelenmis_anahtarlar=incelenmisler)
+
+    ilanlar = sbb_ilanlari + kk_ilanlari + ig_ilanlari + rg_ilanlari + web_ilanlari + tg_ilanlari
 
     bildirilen_sayisi = 0
     elenen_sayisi = 0

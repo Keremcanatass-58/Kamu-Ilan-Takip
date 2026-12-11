@@ -20,7 +20,7 @@ class IlanAnalizSonucu(BaseModel):
         description="Adayın başvurabileceği spesifik kadrolar, kontenjan ve şehirleri (Örn: 'Büro Personeli (3001) - 5 Kişi - Kocaeli')."
     )
     sinav_mulakat_durumu: str = Field(
-        description="Alım yöntemini net belirt: 'Mülakatsız (Doğrudan KPSS Puan Sıralaması)' veya 'Sözlü Mülakat Var' veya 'Uygulamalı Sınav + Sözlü Mülakat Var'."
+        description="Alım yöntemini net belirt: 'Mülakatsız (Doğrudan KPSS Puan Sıralaması)' veya 'Sözlü Mülakat Var' veya 'Uygulamalı Sınav + Sözlü Mülakat Var' veya 'Duyuru Detayında İncelenmeli'."
     )
     sehirler: str = Field(
         description="Adayın başvurabileceği kadroların bulunduğu şehirler."
@@ -89,6 +89,7 @@ def akilli_metin_ozeti(detay_metni: str, limit: int = 24000) -> str:
 def ilani_analiz_et(ilan: dict, profil: dict) -> dict:
     kurum = ilan.get("kurum", "")
     baslik = ilan.get("baslik", "")
+    kaynak = ilan.get("kaynak", "")
 
     # 1. Katman: Türkçe Karakter Duyarlı Hızlı Başlık Filtresi
     if basliktan_elenir_mi(kurum, baslik):
@@ -105,7 +106,7 @@ def ilani_analiz_et(ilan: dict, profil: dict) -> dict:
         }
 
     detay = ilan.get("detay_metni", "").strip()
-    if len(detay) < 500:
+    if len(detay) < 140:
         return {
             "uygun": False,
             "uygunluk_skoru": 0,
@@ -115,10 +116,9 @@ def ilani_analiz_et(ilan: dict, profil: dict) -> dict:
             "sehirler": "-",
             "son_basvuru_tarihi": "-",
             "kpss_sarti": "-",
-            "ozet_gerekce": "İlan şartname metni okunamadı (içerik boş)."
+            "ozet_gerekce": "İlan metni okunamadı (içerik yetersiz)."
         }
 
-    # Uzun PDF'lerin son sayfalarındaki nitelik tablolarını kaybetmeden özetle
     islenmis_metin = akilli_metin_ozeti(detay, limit=24000)
 
     # 2. Katman: Gemini AI Mevzuat ve Nitelik Denetçisi
@@ -127,25 +127,26 @@ def ilani_analiz_et(ilan: dict, profil: dict) -> dict:
 
     prompt = f"""
 Sen Türkiye kamu personeli alım mevzuatına (657 4/B, ÖSYM Nitelik Kodları: 3001, 3248, 3249 vb.) hakim çok titiz bir kariyer denetçisisin.
-Aşağıdaki ADAY PROFİLİ ile İLAN ŞARTNAMESİNİ satır satır denetle.
+Aşağıdaki ADAY PROFİLİ ile İLAN METNİNİ denetle.
 
 ### ADAY PROFİLİ:
 {json.dumps(profil, ensure_ascii=False, indent=2)}
 
 ### KESİN DENETİM KURALLARI (İHLAL EDİLEMEZ):
 1. **Eğitim & Nitelik Kilidi:** Aday **ÖN LİSANS - İnternet ve Ağ Teknolojileri (Kod: 3248)** mezunudur. Sadece 4 yıllık Lisans (KPSSP3) veya sadece Lise (KPSSP94) arayan kadroları KESİNLİKLE ele.
-2. **Alan Dışı Ön Lisans Kilidi (MUTLAK KURAL):** İlanda geçen tüm ön lisans kadrolarını kontrol et. Eğer ön lisans kadroları YALNIZCA "Sağlık Teknikeri, Diş Protez, Ağız ve Diş Sağlığı, Hemşirelik, Ebelik, Tıbbi Sekreterlik, Paramedik, İnşaat, Makine, Harita, Elektrik, Otomotiv, Gıda, Laboratuvar" gibi özel bölümlerden oluşuyorsa ve ilanda adayın bölümü olan "İnternet ve Ağ Teknolojileri / Bilgisayar" VEYA "Herhangi bir ön lisans programından mezun olmak (3001)" şartı AÇIKÇA YAZMIYORSA KESİNLİKLE `uygun: false` döndür!
+2. **Alan Dışı Ön Lisans Kilidi:** İlanda geçen ön lisans kadroları YALNIZCA "Sağlık Teknikeri, Diş Protez, Ağız ve Diş Sağlığı, Hemşirelik, Ebelik, Tıbbi Sekreterlik, Paramedik, İnşaat, Makine, Harita, Elektrik, Otomotiv, Gıda, Laboratuvar" gibi özel bölümlerden oluşuyorsa ve adayın bölümü ("İnternet ve Ağ Teknolojileri / Bilgisayar") veya "Herhangi bir ön lisans programından mezun olmak (3001)" yoksa KESİNLİKLE `uygun: false` döndür.
 3. **Yabancı Dil Kilidi:** YDS / YÖKDİL puanı zorunlu olan ilanları KESİNLİKLE `uygun: false` döndür.
 4. **KPSS Taban Puan Kilidi:** Adayın puanı **KPSSP93: 60.95**'tir. İlanda 61 ve üzeri (örn. 65, 70, 75, 80) taban puan şartı varsa KESİNLİKLE `uygun: false` döndür. (Taban puan şartı yoksa veya 50-60 ise uygundur).
 5. **Ehliyet Avantajı:** Adayın **B ve A2 sınıfı ehliyeti** aktiftir. Ön lisans şartlı ve B sınıfı ehliyet isteyen Şoför / Destek Personeli kadrolarına başvurabilir.
 6. **Lokasyon Önceliği (Kocaeli & İstanbul):** Aday Kocaeli/Çayırova'da oturmaktadır. Adayın başvurabileceği kadrolar arasında **Kocaeli** veya **İstanbul** varsa `hedef_lokasyon_var_mi: true` yap ve `uygunluk_skoru` değerini **92-100** ver. Diğer iller için `hedef_lokasyon_var_mi: false` yap ve **75-85** ver.
-7. **Sınav / Mülakat Tespiti:** Şartnamedeki "Başvuruların Değerlendirilmesi ve Yerleştirme" bölümünü mutlaka oku. Sözlü sınav, mülakat veya uygulama sınavı yapılıp yapılmadığını `sinav_mulakat_durumu` alanına açıkça yaz.
-8. **Ek Tablo Dışarıda Olan Büyük Alımlar:** Şartname metni en az 3000 karakter uzunluğunda tam bir ilan metniyse, alım sayısı **50 veya daha fazlaysa** ve metinde açıkça *"Nitelik ve kontenjan dağılımı Kariyer Kapısı veya kurum sitesinde Ek-1 tablo olarak yayınlanmıştır"* ifadesi geçiyorsa `uygun: true` ver ve gerekçeye ek tablonun kontrol edilmesi gerektiğini yaz. Aksi halde tablosu görünmeyen küçük ilanları ele.
+7. **Sınav / Mülakat Tespiti:** Şartnamede sözlü sınav, mülakat veya uygulama sınavı yapılıp yapılmadığını `sinav_mulakat_durumu` alanına açıkça yaz.
+8. **Web Haber / Telegram Kanal Duyuruları & Ek Tablolu Büyük Alımlar:** Kaynak "Web Haber" veya "Telegram" ise ya da şartnamede "Ek-1 tablo kurum sitesinde yayınlanmıştır" deniyorsa ve metinde adaya uygun ön lisans / 3248 / 3001 / KPSSP93 / Kocaeli / İstanbul alımı sinyali varsa (ve açıkça lisans/70+ KPSS/sağlık şartıyla elenmiyorsa) `uygun: true` ver ve gerekçede kaynak linkten detay tablonun kontrol edilmesi gerektiğini belirt.
 
 ### İLAN BİLGİLERİ:
+Kaynak: {kaynak}
 Kurum: {kurum}
 Başlık: {baslik}
-Şartname Metni:
+Metin:
 {islenmis_metin}
 """
 
