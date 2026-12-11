@@ -1,4 +1,5 @@
 import os
+import re
 import html
 import json
 import time
@@ -6,13 +7,14 @@ import sqlite3
 import threading
 import requests
 from datetime import datetime
+from difflib import SequenceMatcher
 from dotenv import load_dotenv
 from kaynaklar.sbb_scraper import sbb_ilanlari_ve_detaylari_getir
 from kaynaklar.kariyer_kapisi_scraper import kariyer_kapisi_ilanlari_getir
 from kaynaklar.resmi_gazete_scraper import resmi_gazete_ilanlari_getir
 from kaynaklar.ilan_gov_scraper import ilan_gov_kamu_ilanlari_getir
 from kaynaklar.web_sosyal_scraper import google_news_ilanlari_getir, telegram_kanallari_tara
-from analiz_motoru import ilani_analiz_et
+from analiz_motoru import ilani_analiz_et, turkce_kucuk
 
 load_dotenv()
 
@@ -57,19 +59,67 @@ def tum_incelenmis_anahtarlari_getir() -> set:
     return sonuclar
 
 
-def ayni_kurum_yakin_zamanda_bildirildi_mi(kurum: str) -> bool:
-    temiz_kurum = kurum.split("-")[0].strip().upper()[:25]
-    if len(temiz_kurum) < 6 or "DUYURU" in temiz_kurum or temiz_kurum.startswith("@"):
-        return False
+def metin_normallestir(metin: str) -> str:
+    temiz = turkce_kucuk(metin or "")
+    temiz = re.sub(r"[^a-z0-9ğüşıöç\s]", " ", temiz)
+    durak_kelimeler = {
+        "personel", "alimi", "alımı", "sozlesmeli", "sözleşmeli", "memur",
+        "ilan", "ilani", "ilanı", "basvuru", "başvuru", "kpss", "kpssp93",
+        "on", "ön", "lisans", "önlisans", "adet", "kisi", "kişi", "duyuru",
+        "duyurusu", "haber", "son", "dakika", "rektorlugu", "rektörlüğü",
+        "baskanligi", "başkanlığı", "genel", "mudurlugu", "müdürlüğü", "ve", "ile"
+    }
+    kelimeler = [k for k in temiz.split() if len(k) > 2 and k not in durak_kelimeler]
+    return " ".join(kelimeler)
+
+
+def daha_once_bildirildi_mi(ilan: dict) -> tuple[bool, str]:
+    """
+    Aynı ilanın farklı haber sitelerinde, Telegram kanallarında veya resmi portallarda
+    tekrar bildirilmesini (hem BILDIRILDI hem de kullanıcı tarafından SILINDI kayıtları dahil) engeller.
+    """
     conn = sqlite3.connect(DB_YOLU)
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT 1 FROM ilanlar WHERE durum = 'BILDIRILDI' AND UPPER(kurum) LIKE ?",
-        (f"{temiz_kurum}%",)
-    )
-    sonuc = cursor.fetchone()
+    cursor.execute("""
+        SELECT kurum, baslik, kaynak FROM ilanlar
+        WHERE durum IN ('BILDIRILDI', 'SILINDI')
+        ORDER BY id DESC LIMIT 150
+    """)
+    gecmis_kayitlar = cursor.fetchall()
     conn.close()
-    return sonuc is not None
+
+    yeni_kurum_ham = ilan.get("kurum", "")
+    yeni_baslik_ham = ilan.get("baslik", "")
+    yeni_birlesik = turkce_kucuk(f"{yeni_kurum_ham} {yeni_baslik_ham}")
+    yeni_norm = metin_normallestir(f"{yeni_kurum_ham} {yeni_baslik_ham}")
+
+    for eski_kurum, eski_baslik, eski_kaynak in gecmis_kayitlar:
+        eski_kurum_temiz = turkce_kucuk(eski_kurum.split("-")[0].split("/")[0]).strip()
+        eski_norm = metin_normallestir(f"{eski_kurum} {eski_baslik}")
+
+        # 1. Geçmişte bildirilen gerçek kurum adı yeni haberin başlığında veya kurumunda geçiyorsa engelle
+        if (
+            len(eski_kurum_temiz) >= 8
+            and "duyuru" not in eski_kurum_temiz
+            and not eski_kurum_temiz.startswith("@")
+            and eski_kurum_temiz in yeni_birlesik
+        ):
+            return True, f"Aynı kurum daha önce bildirildi ({eski_kurum[:35]})"
+
+        # 2. İki haber/ilan başlığı arasındaki kelime benzerliği %55 üzerindeyse engelle
+        if yeni_norm and eski_norm:
+            oran = SequenceMatcher(None, yeni_norm, eski_norm).ratio()
+            if oran >= 0.55:
+                return True, f"Benzer başlık tespit edildi (%{int(oran*100)} eşleşme)"
+
+            # Ortak ayırt edici anahtar kelime kontrolü (Örn: 'tarım orman 128' veya 'marmara üniversitesi şoför')
+            yeni_set = set(yeni_norm.split())
+            eski_set = set(eski_norm.split())
+            ortak = yeni_set.intersection(eski_set)
+            if len(ortak) >= 3:
+                return True, f"Ortak ilan içeriği ({', '.join(list(ortak)[:3])})"
+
+    return False, ""
 
 
 def ilan_kaydet(anahtar: str, ilan: dict, durum: str, skor: int, msg_id: int = None, son_basvuru: str = "-", kart_metni: str = ""):
@@ -369,10 +419,13 @@ def calistir():
 
     incelenmisler = tum_incelenmis_anahtarlari_getir()
 
+    # Önce resmi devlet portalları taranır (en güvenilir birincil kaynaklar)
     sbb_ilanlari = sbb_ilanlari_ve_detaylari_getir(sayfa_limiti=40, incelenmis_anahtarlar=incelenmisler)
     kk_ilanlari = kariyer_kapisi_ilanlari_getir(sayfa_limiti=30, incelenmis_anahtarlar=incelenmisler)
     ig_ilanlari = ilan_gov_kamu_ilanlari_getir(sayfa_limiti=30, incelenmis_anahtarlar=incelenmisler)
     rg_ilanlari = resmi_gazete_ilanlari_getir(sayfa_limiti=20, incelenmis_anahtarlar=incelenmisler)
+
+    # Ardından web haberleri ve açık Telegram kanalları sadece resmi portallarda olmayan yeni duyuruları yakalar
     web_ilanlari = google_news_ilanlari_getir(incelenmis_anahtarlar=incelenmisler)
     tg_ilanlari = telegram_kanallari_tara(incelenmis_anahtarlar=incelenmisler)
 
@@ -388,7 +441,9 @@ def calistir():
         if anahtar in incelenmisler:
             continue
 
-        if ayni_kurum_yakin_zamanda_bildirildi_mi(ilan.get("kurum", "")):
+        mukerrer_mi, sebep = daha_once_bildirildi_mi(ilan)
+        if mukerrer_mi:
+            print(f"   ⏭ Mükerrer Atlandı [{ilan.get('kaynak')}]: {sebep}")
             ilan_kaydet(anahtar, ilan, "MUKERRER_ATLANDI", 0)
             continue
 
