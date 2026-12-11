@@ -1,0 +1,57 @@
+{
+  "ad_soyad": "Keremcan Ataş",
+  "yas": 20,
+  "ikamet": "Çayırova / Kocaeli (İstanbul Anadolu Yakası sınırında)",
+  "oncelikli_sehirler": [
+    "Kocaeli",
+    "İstanbul",
+    "Gebze",
+    "Çayırova",
+    "Darıca",
+    "Dilovası",
+    "Tuzla",
+    "Pendik",
+    "Kartal",
+    "Maltepe",
+    "Kadıköy",
+    "Ataşehir",
+    "Ümraniye"
+  ],
+  "egitim": {
+    "duzey": "2026 yılı İnternet ve Ağ Teknolojileri Ön Lisans Mezunu (Mezuniyet tamamlandı, öğrenci değil)",
+    "universite": "Sinop Üniversitesi - Ayancık Meslek Yüksekokulu",
+    "bolum": "İnternet ve Ağ Teknolojileri",
+    "ortalama": "3.44 / 4.00",
+    "lise": "Şehit Davut Ali Karadağ Mesleki ve Teknik Anadolu Lisesi - Yazılım Geliştirme"
+  },
+  "kpss": {
+    "puan_turu": "KPSSP93 (Ön Lisans)",
+    "puan": 60.95,
+    "yil": 2026
+  },
+  "ehliyet": [
+    "B Sınıfı (Aktif - Manuel/Otomatik)",
+    "A2 Sınıfı (Motosiklet)"
+  ],
+  "teknik_yetkinlikler": [
+    "Bilişim / Bilgi İşlem Destek (IT Helpdesk)",
+    "Ağ Sistemleri, Switch/VLAN, Temel Ağ Güvenliği",
+    "Windows Server & Active Directory Yönetimi",
+    "Yazılım Geliştirme (C#, ASP.NET Core MVC, Python, SQL)",
+    "Siber Güvenlik Staj Tecrübesi (Qetra Bilişim)",
+    "BTK Akademi Sertifikaları"
+  ],
+  "hedef_kadrolar": [
+    "Tekniker (Bilgisayar, Bilişim, Ağ, Elektronik, Yazılım)",
+    "Büro Personeli (Ön Lisans mezuniyeti kabul eden)",
+    "Destek Personeli (Şoför - B Sınıfı Ehliyetli, Temizlik, Hizmetli vb. Ön Lisans şartlı)",
+    "Koruma ve Güvenlik Görevlisi (Silahsız / Ön Lisans)",
+    "Çağrı Karşılama Personeli / Veri Giriş Kontrol İşletmeni (VHKİ)"
+  ],
+  "kesin_elenen_kriterler": [
+    "Sadece 4 yıllık Lisans (KPSSP3) mezuniyeti arayan kadrolar",
+    "Sadece Ortaöğretim (Lise - KPSSP94) mezuniyeti arayan kadrolar",
+    "YDS / YÖKDİL yabancı dil puanı zorunlu olan uzmanlık kadroları",
+    "Sağlık (Hemşire, Paramedik, Ebe, Tıbbi Sekreter), İnşaat, Makine, Harita, Elektrik teknikerliği gibi alan dışı özel ön lisans bölümleri"
+  ]
+}

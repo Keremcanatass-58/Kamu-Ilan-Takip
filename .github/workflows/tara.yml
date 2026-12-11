@@ -1,0 +1,41 @@
+name: 7/24 Kamu Ilan Takip Otomasyonu
+
+on:
+  schedule:
+    # Her 2 saatte bir (UTC) otomatik çalışır
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tara-ve-bildir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Bağımlılıkları ve Playwright Chromium kur
+        run: |
+          pip install playwright requests python-dotenv google-genai pydantic pypdf python-docx beautifulsoup4
+          playwright install chromium --with-deps
+
+      - name: Akıllı İlan Taramasını Çalıştır
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python main.py
+
+      - name: Güncel Veritabanını Kaydet (Çift Bildirim Koruması)
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "Kamu Ilan Bot"
+          git add veritabani.db
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: veritabani guncellendi" && git push)
