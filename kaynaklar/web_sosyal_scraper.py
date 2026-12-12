@@ -1,8 +1,24 @@
 import urllib.parse
 import xml.etree.ElementTree as ET
+import time
 import requests
 from bs4 import BeautifulSoup
 from analiz_motoru import basliktan_elenir_mi, turkce_kucuk
+
+
+def _http_get_retry(url, headers=None, retries: int = 2, timeout: int = 12):
+    """HTTP GET isteği için basit retry; tek bir hata oluştuğunda bir kez daha dene."""
+    son_hata = None
+    for deneme in range(retries + 1):
+        try:
+            r = requests.get(url, headers=headers, timeout=timeout)
+            return r
+        except Exception as e:
+            son_hata = e
+            if deneme < retries:
+                time.sleep(2 * (deneme + 1))
+    raise son_hata
+
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
@@ -34,7 +50,7 @@ def google_news_ilanlari_getir(incelenmis_anahtarlar: set = None) -> list[dict]:
         encoded = urllib.parse.quote(sorgu)
         rss_url = f"https://news.google.com/rss/search?q={encoded}+when:2d&hl=tr&gl=TR&ceid=TR:tr"
         try:
-            r = requests.get(rss_url, headers=HEADERS, timeout=12)
+            r = _http_get_retry(rss_url, headers=HEADERS, retries=2, timeout=12)
             if r.status_code != 200:
                 continue
 
@@ -82,7 +98,7 @@ def telegram_kanallari_tara(incelenmis_anahtarlar: set = None) -> list[dict]:
     for kanal in TELEGRAM_KANALLARI:
         url = f"https://t.me/s/{kanal}"
         try:
-            r = requests.get(url, headers=HEADERS, timeout=12)
+            r = _http_get_retry(url, headers=HEADERS, retries=2, timeout=12)
             if r.status_code != 200:
                 continue
 

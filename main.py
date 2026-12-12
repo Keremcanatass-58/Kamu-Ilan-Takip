@@ -24,7 +24,9 @@ DB_YOLU = "veritabani.db"
 
 
 def veritabani_hazirla():
-    conn = sqlite3.connect(DB_YOLU)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS ilanlar (
@@ -51,7 +53,7 @@ def veritabani_hazirla():
 
 
 def tum_incelenmis_anahtarlari_getir() -> set:
-    conn = sqlite3.connect(DB_YOLU)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
     cursor = conn.cursor()
     cursor.execute("SELECT ilan_anahtari FROM ilanlar")
     sonuclar = {row[0] for row in cursor.fetchall()}
@@ -78,12 +80,12 @@ def daha_once_bildirildi_mi(ilan: dict) -> tuple[bool, str]:
     Aynı ilanın farklı haber sitelerinde, Telegram kanallarında veya resmi portallarda
     tekrar bildirilmesini (hem BILDIRILDI hem de kullanıcı tarafından SILINDI kayıtları dahil) engeller.
     """
-    conn = sqlite3.connect(DB_YOLU)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
     cursor = conn.cursor()
     cursor.execute("""
         SELECT kurum, baslik, kaynak FROM ilanlar
-        WHERE durum IN ('BILDIRILDI', 'SILINDI')
-        ORDER BY id DESC LIMIT 150
+        WHERE durum IN ('BILDIRILDI', 'SILINDI', 'MUKERRER_ATLANDI', 'ELENDI')
+        ORDER BY id DESC
     """)
     gecmis_kayitlar = cursor.fetchall()
     conn.close()
@@ -123,10 +125,10 @@ def daha_once_bildirildi_mi(ilan: dict) -> tuple[bool, str]:
 
 
 def ilan_kaydet(anahtar: str, ilan: dict, durum: str, skor: int, msg_id: int = None, son_basvuru: str = "-", kart_metni: str = ""):
-    conn = sqlite3.connect(DB_YOLU)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
     cursor = conn.cursor()
     cursor.execute("""
-        INSERT OR REPLACE INTO ilanlar
+        INSERT OR IGNORE INTO ilanlar
         (ilan_anahtari, kaynak, kurum, baslik, link, durum, skor, telegram_msg_id, son_basvuru, tarih, kart_metni)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
@@ -189,7 +191,7 @@ def klavye_guncelle(chat_id: int, msg_id: int, onay_modu: bool = False, link: st
 
 
 def son_silinen_ilani_geri_getir(chat_id: int):
-    conn = sqlite3.connect(DB_YOLU)
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
     cursor = conn.cursor()
     cursor.execute("""
         SELECT id, kart_metni, kurum, link FROM ilanlar

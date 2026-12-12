@@ -9,6 +9,19 @@ from pypdf import PdfReader
 from docx import Document
 from bs4 import BeautifulSoup
 
+
+def _with_retry(func, *args, retries: int = 3, bekleme: float = 3.0, **kwargs):
+    """Basit tekrar-deneme yardımcı fonksiyonu: ağ kopmaları için."""
+    son_hata = None
+    for deneme in range(1, retries + 1):
+        try:
+            return func(*args, **kwargs)
+        except Exception as e:
+            son_hata = e
+            if deneme < retries:
+                time.sleep(bekleme * deneme)
+    raise son_hata
+
 ANA_DIZIN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ANA_DIZIN not in sys.path:
     sys.path.insert(0, ANA_DIZIN)

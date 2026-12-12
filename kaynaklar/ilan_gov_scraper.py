@@ -68,7 +68,18 @@ def ilan_gov_kamu_ilanlari_getir(sayfa_limiti: int = 25, incelenmis_anahtarlar: 
                 if len(aday_ilanlar) >= sayfa_limiti:
                     break
 
-                page.goto(url, wait_until="domcontentloaded", timeout=25000)
+                sayfa_yuklendi = False
+                for deneme in range(2):
+                    try:
+                        page.goto(url, wait_until="domcontentloaded", timeout=25000)
+                        sayfa_yuklendi = True
+                        break
+                    except Exception:
+                        time.sleep(2 * (deneme + 1))
+                if not sayfa_yuklendi:
+                    print(f"   ⚠️ İlan.gov.tr sayfa yüklenemedi: {url}")
+                    continue
+
                 time.sleep(2.5)
 
                 # Lazy-load kartların yüklenmesi için sayfayı 2 kez aşağı kaydır

@@ -19,7 +19,21 @@ def kariyer_kapisi_ilanlari_getir(sayfa_limiti: int = 25, incelenmis_anahtarlar:
         page = context.new_page()
 
         try:
-            page.goto(ana_url, wait_until="domcontentloaded", timeout=30000)
+            # Retry mekanizması ile ana sayfa yükleme
+            basarili = False
+            for deneme in range(3):
+                try:
+                    page.goto(ana_url, wait_until="domcontentloaded", timeout=30000)
+                    basarili = True
+                    break
+                except Exception as e:
+                    if deneme == 2:
+                        raise e
+                    time.sleep(2 * (deneme + 1))
+
+            if not basarili:
+                return []
+
             time.sleep(2)
 
             for _ in range(3):
@@ -64,7 +78,19 @@ def kariyer_kapisi_ilanlari_getir(sayfa_limiti: int = 25, incelenmis_anahtarlar:
             for idx, ilan in enumerate(aday_ilanlar, 1):
                 detay_sayfasi = context.new_page()
                 try:
-                    detay_sayfasi.goto(ilan["link"], wait_until="domcontentloaded", timeout=25000)
+                    # Retry ile detay sayfası yükleme
+                    detay_yuklendi = False
+                    for deneme in range(2):
+                        try:
+                            detay_sayfasi.goto(ilan["link"], wait_until="domcontentloaded", timeout=25000)
+                            detay_yuklendi = True
+                            break
+                        except Exception:
+                            time.sleep(2 * (deneme + 1))
+                    if not detay_yuklendi:
+                        print(f"   ⚠️ Kariyer Kapısı detay atlandı ({idx}): Sayfa yüklenemedi")
+                        continue
+
                     time.sleep(1.5)
 
                     govde = detay_sayfasi.inner_text("body")
