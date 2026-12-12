@@ -21,9 +21,9 @@ def arka_plan_tarayici():
         except Exception as e:
             print(f"⚠️ Tarama hatası: {e}", flush=True)
 
-        # Her 2 saatte bir (7200 saniye) tekrar çalıştır
-        print("💤 Sonraki tarama için 2 saat bekleniyor...", flush=True)
-        time.sleep(7200)
+        # Her 3 dakikada bir (180 saniye) tekrar çalıştır
+        print("💤 Sonraki tarama için 3 dakika bekleniyor...", flush=True)
+        time.sleep(180)
 
 if __name__ == "__main__":
     # Arka plan tarayıcı thread'ini başlat
