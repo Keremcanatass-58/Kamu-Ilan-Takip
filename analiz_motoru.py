@@ -31,6 +31,15 @@ class IlanAnalizSonucu(BaseModel):
     kpss_sarti: str = Field(
         description="İstenen KPSS puan türü ve taban puan şartı (Örn: 'KPSSP93 - Taban puan şartı yok' veya 'KPSSP93 en az 60')."
     )
+    gerekli_belgeler: list[str] = Field(
+        description="İlandan çıkarılan gerekli evrak/belge listesi (Örn: ['Diploma', 'Ön Lisans Mezuniyet Belgesi', 'Ehliyet', 'Sigorta Kayıt Belgesi'])."
+    )
+    mukafat_notu: str = Field(
+        description="Mülakat veya sınav ile ilgili ek ipuçları/notlar (Örn: 'Mülakatsız KPSS sıralaması tercih edilir', 'Sözlü mülakat %30 etkili')."
+    )
+    basvuru_rehberi: str = Field(
+        description="Kısa başvuru talimatı (Örn: 'İlan.gov.tr üzerinden online başvuru yapın', 'İlan.gov.tr sayfasından ek-1 şartnameyi inceleyin')."
+    )
     ozet_gerekce: str = Field(
         description="Neden uygun olduğu (özellikle 60.95 KPSS ve mülakat avantajı/dezavantajı) veya neden elendiğinin 2 cümlelik net açıklaması."
     )

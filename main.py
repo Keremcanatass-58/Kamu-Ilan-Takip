@@ -14,6 +14,8 @@ from kaynaklar.kariyer_kapisi_scraper import kariyer_kapisi_ilanlari_getir
 from kaynaklar.resmi_gazete_scraper import resmi_gazete_ilanlari_getir
 from kaynaklar.ilan_gov_scraper import ilan_gov_kamu_ilanlari_getir
 from kaynaklar.web_sosyal_scraper import google_news_ilanlari_getir, telegram_kanallari_tara
+from kaynaklar.universite_scraper import universite_ilanlarini_getir
+from kaynaklar.memur_net_scraper import memurlar_net_ilanlari_getir
 from analiz_motoru import ilani_analiz_et, turkce_kucuk
 
 load_dotenv()
@@ -325,6 +327,9 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
     kpss_sart = html.escape(str(analiz.get("kpss_sarti", "KPSSP93")))
     mulakat = html.escape(str(analiz.get("sinav_mulakat_durumu", "-")))
     gerekce = html.escape(str(analiz.get("ozet_gerekce", "")))
+    belgeler = analiz.get("gerekli_belgeler", [])
+    mukafat = html.escape(str(analiz.get("mukafat_notu", "")))
+    rehber = html.escape(str(analiz.get("basvuru_rehberi", "-")))
 
     if analiz.get("hedef_lokasyon_var_mi"):
         rozet = "🔥 <b>HEDEF BÖLGE FIRSATI (KOCAELİ / İSTANBUL)</b>"
@@ -342,6 +347,18 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
     else:
         kadrolar_metni = "  ▫️ Şartname tablosunu kontrol ediniz"
 
+    belge_metni = ""
+    if belgeler:
+        belge_metni = "\n━━━━━━━━━━━━━━━━━━━━\n📋 <b>Gerekli Belgeler:</b>\n  " + "\n  ".join([f"▫️ {html.escape(str(b))}" for b in belgeler[:6]])
+
+    mukafat_metni = ""
+    if mukafat and mukafat != "-":
+        mukafat_metni = f"\n🎙 <b>Mülakat / Sınav:</b> {mukafat}"
+
+    rehber_metni = ""
+    if rehber and rehber != "-":
+        rehber_metni = f"\n📝 <b>Başvuru:</b> {rehber}"
+
     return (
         f"{rozet}\n\n"
         f"🏛 <b>{kurum}</b>\n"
@@ -349,13 +366,15 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"📍 <b>Şehir:</b> {sehirler}\n"
         f"📊 <b>KPSS:</b> {kpss_sart} <i>(Puanın: 60.95)</i>\n"
-        f"🎙 <b>Alım Türü:</b> {mulakat}\n"
+        f"{mukafat_metni}\n"
         f"⏳ <b>Son Başvuru:</b> <code>{son_basvuru}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"🎯 <b>Başvurabileceğin Kadrolar:</b>\n"
         f"{kadrolar_metni}\n\n"
         f"⚡ <b>Uyum Skoru:</b> <b>%{skor}</b>\n"
         f"{skor_cubugu}\n"
+        f"{belge_metni}"
+        f"{rehber_metni}\n"
         f"<blockquote>💡 {gerekce}</blockquote>\n"
         f"📡 <i>Kaynak: {kaynak}</i>"
     )
@@ -427,11 +446,13 @@ def calistir():
     ig_ilanlari = ilan_gov_kamu_ilanlari_getir(sayfa_limiti=30, incelenmis_anahtarlar=incelenmisler)
     rg_ilanlari = resmi_gazete_ilanlari_getir(sayfa_limiti=20, incelenmis_anahtarlar=incelenmisler)
 
-    # Ardından web haberleri ve açık Telegram kanalları sadece resmi portallarda olmayan yeni duyuruları yakalar
+    # Ardından web haberleri, açık Telegram kanalları ve genişletilmiş kaynaklar sadece resmi portallarda olmayan yeni duyuruları yakalar
     web_ilanlari = google_news_ilanlari_getir(incelenmis_anahtarlar=incelenmisler)
     tg_ilanlari = telegram_kanallari_tara(incelenmis_anahtarlar=incelenmisler)
+    uni_ilanlari = universite_ilanlarini_getir(incelenmis_anahtarlar=incelenmisler)
+    memur_ilanlari = memurlar_net_ilanlari_getir(incelenmis_anahtarlar=incelenmisler)
 
-    ilanlar = sbb_ilanlari + kk_ilanlari + ig_ilanlari + rg_ilanlari + web_ilanlari + tg_ilanlari
+    ilanlar = sbb_ilanlari + kk_ilanlari + ig_ilanlari + rg_ilanlari + web_ilanlari + tg_ilanlari + uni_ilanlari + memur_ilanlari
 
     bildirilen_sayisi = 0
     elenen_sayisi = 0

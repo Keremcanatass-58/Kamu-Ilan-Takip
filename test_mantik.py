@@ -43,6 +43,15 @@ test_senaryolari = [
             "baslik": "DESTEK PERSONELİ (ŞOFÖR) ALIMI",
             "detay_metni": "Herhangi bir ön lisans programından mezun olmak (3001). En az B sınıfı sürücü belgesine sahip olmak. KPSSP93 puan sıralaması esas alınacak olup sözlü mülakat yapılmayacaktır. Görev yeri: Kadıköy / İstanbul. Son başvuru: 25 Aralık 2026."
         }
+    },
+    {
+        "ad": "SENARYO 5: Belgeler & Mülakat Notu (Büro Personeli + Ön Lisans 3001 -> UYGUN)",
+        "beklenen": True,
+        "ilan": {
+            "kurum": "KOCAELİ BÜYÜKŞEHİR BELEDİYESİ",
+            "baslik": "BÜRO PERSONELİ ALIMI",
+            "detay_metni": "Ön lisans mezunu olmak (3001). Bilgisayar programcılığı veya İnternet ve Ağ Teknolojileri bölümlerinden mezunlar tercih edilecektir. Görev yeri: İzmit / Kocaeli. Başvurular İlan.gov.tr üzerinden online yapılacaktır. Gerekli belgeler: Diploma, Ön Lisans Mezuniyet Belgesi, Ehliyet, Sigorta Kayıt Belgesi."
+        }
     }
 ]
 
@@ -58,6 +67,9 @@ for s in test_senaryolari:
     print(f"{ikon} | {s['ad']}")
     print(f"   -> Karar: {sonuc.get('uygun')} | Skor: {sonuc.get('uygunluk_skoru')} | Hedef Lokasyon: {sonuc.get('hedef_lokasyon_var_mi')}")
     print(f"   -> Mülakat: {sonuc.get('sinav_mulakat_durumu')}")
+    print(f"   -> Belgeler: {sonuc.get('gerekli_belgeler')}")
+    print(f"   -> Mülakat Notu: {sonuc.get('mukafat_notu')}")
+    print(f"   -> Rehber: {sonuc.get('basvuru_rehberi')}")
     print(f"   -> Gerekçe: {sonuc.get('ozet_gerekce')}\n")
 
 print(f"📊 TEST SONUCU: {basarili}/{len(test_senaryolari)} senaryo başarıyla doğrulandı.")
