@@ -63,6 +63,22 @@ def tum_incelenmis_anahtarlari_getir() -> set:
     return sonuclar
 
 
+def veritabani_temizle(gun: int = 15):
+    """15 günden eski ELENDI ve MUKERRER_ATLANDI kayıtlarını silerek veritabanını hafif tutar."""
+    conn = sqlite3.connect(DB_YOLU, timeout=30)
+    cursor = conn.cursor()
+    cursor.execute("""
+        DELETE FROM ilanlar
+        WHERE durum IN ('ELENDI', 'MUKERRER_ATLANDI')
+          AND tarih < date('now', ?)
+    """, (f'-{gun} day',))
+    silinen = cursor.rowcount
+    conn.commit()
+    conn.close()
+    if silinen:
+        print(f"🗑 Veritabanı temizlendi: {silinen} eski kayıt silindi.")
+
+
 def metin_normallestir(metin: str) -> str:
     temiz = turkce_kucuk(metin or "")
     temiz = re.sub(r"[^a-z0-9ğüşıöç\s]", " ", temiz)
@@ -332,24 +348,28 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
     rehber = html.escape(str(analiz.get("basvuru_rehberi", "-")))
 
     if analiz.get("hedef_lokasyon_var_mi"):
-        rozet = "🔥 <b>HEDEF BÖLGE FIRSATI (KOCAELİ / İSTANBUL)</b>"
+        rozet = "🚨 <b>HEDEF BÖLGE FIRSATI — KOCAELİ / İSTANBUL</b>"
     elif skor >= 85:
         rozet = "💎 <b>YÜKSEK UYUMLU KAMU İLANI</b>"
     else:
-        rozet = "📌 <b>UYGUN KAMU İLANI</b>"
+        rozet = "📋 <b>UYGUN KAMU İLANI</b>"
 
     dolu = max(1, min(10, round(skor / 10)))
     skor_cubugu = "🟩" * dolu + "⬜" * (10 - dolu)
 
     kadrolar = analiz.get("uygun_kadrolar", [])
     if kadrolar:
-        kadrolar_metni = "\n".join([f"  ▫️ {html.escape(str(k))}" for k in kadrolar[:6]])
+        kadrolar_metni = "\n".join([f"┃  ▫️ {html.escape(str(k))}" for k in kadrolar[:6]])
     else:
-        kadrolar_metni = "  ▫️ Şartname tablosunu kontrol ediniz"
+        kadrolar_metni = "┃  ▫️ Şartname tablosunu kontrol ediniz"
 
     belge_metni = ""
     if belgeler:
-        belge_metni = "\n━━━━━━━━━━━━━━━━━━━━\n📋 <b>Gerekli Belgeler:</b>\n  " + "\n  ".join([f"▫️ {html.escape(str(b))}" for b in belgeler[:6]])
+        belge_metni = (
+            "\n━━━━━━━━━━━━━━━━━━━━"
+            "\n📎 <b>Gereken Belgeler:</b>"
+            + "\n".join([f"  ▫️ {html.escape(str(b))}" for b in belgeler[:6]])
+        )
 
     mukafat_metni = ""
     if mukafat and mukafat != "-":
@@ -357,25 +377,27 @@ def modern_kart_olustur(ilan: dict, analiz: dict) -> str:
 
     rehber_metni = ""
     if rehber and rehber != "-":
-        rehber_metni = f"\n📝 <b>Başvuru:</b> {rehber}"
+        rehber_metni = f"\n📝 <b>Nasıl Başvurulur?</b> {rehber}"
 
     return (
         f"{rozet}\n\n"
         f"🏛 <b>{kurum}</b>\n"
         f"<i>{baslik}</i>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"📍 <b>Şehir:</b> {sehirler}\n"
-        f"📊 <b>KPSS:</b> {kpss_sart} <i>(Puanın: 60.95)</i>\n"
+        f"📍 <b>Şehir:</b> {sehirler}  │  📊 <b>KPSS:</b> {kpss_sart}\n"
+        f"    <i>(Puanın: 60.95)</i>\n"
         f"{mukafat_metni}\n"
         f"⏳ <b>Son Başvuru:</b> <code>{son_basvuru}</code>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"🎯 <b>Başvurabileceğin Kadrolar:</b>\n"
-        f"{kadrolar_metni}\n\n"
-        f"⚡ <b>Uyum Skoru:</b> <b>%{skor}</b>\n"
-        f"{skor_cubugu}\n"
+        f"🎯 <b>Uygun Kadrolar:</b>\n"
+        f"{kadrolar_metni}\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"⚡ <b>Uyum Skoru:</b> %{skor}\n"
+        f"{skor_cubugu}"
         f"{belge_metni}"
         f"{rehber_metni}\n"
         f"<blockquote>💡 {gerekce}</blockquote>\n"
+        f"──────────────────\n"
         f"📡 <i>Kaynak: {kaynak}</i>"
     )
 
@@ -430,6 +452,7 @@ def calistir():
     baslangic = time.time()
     print(f"\n🚀 Hızlı Akıllı Tarama Başladı: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     veritabani_hazirla()
+    veritabani_temizle()
 
     durdur_olayi = threading.Event()
     dinleyici_thread = threading.Thread(target=arka_plan_buton_dinleyici, args=(durdur_olayi,), daemon=True)
@@ -499,5 +522,30 @@ def calistir():
     durdur_olayi.set()
 
 
+def telegram_kritik_hata_bildir(hata_mesaji: str):
+    """Bot çalışırken kritik bir hata olduğunda kullanıcıya Telegram üzerinden bildirim gönderir."""
+    if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
+        return
+    try:
+        mesaj = (
+            f"⚠️ <b>KRİTİK HATA - KAMU İLAN BOTU</b>\n\n"
+            f"📅 Tarih: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            f"❌ Hata: {html.escape(str(hata_mesaji)[:500])}\n\n"
+            f"Lütfen Render veya yerel sunucu loglarını kontrol ediniz."
+        )
+        requests.post(
+            f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
+            json={"chat_id": TELEGRAM_CHAT_ID, "text": mesaj, "parse_mode": "HTML", "disable_web_page_preview": True},
+            timeout=10
+        )
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
-    calistir()
+    try:
+        calistir()
+    except Exception as e:
+        print(f"❌ KRİTİK HATA: {e}")
+        telegram_kritik_hata_bildir(e)
+        raise
